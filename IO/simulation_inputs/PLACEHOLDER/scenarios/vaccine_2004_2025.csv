@@ -1,0 +1,3 @@
+DS_Name,year,coverage,round,rtss_touchpoints,RTSS_day,initial_killing,decay_time_constant,vaccine,decay_class,deploy_type,distribution_name,listening_duration
+PLACEHOLDER_A,2004,0,1,274,1,0.8,365,simple,WaningEffectExponential,EPI,CONSTANT_DISTRIBUTION,-1
+PLACEHOLDER_B,2004,0,1,274,1,0.8,365,simple,WaningEffectExponential,EPI,CONSTANT_DISTRIBUTION,-1

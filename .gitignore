@@ -1,0 +1,37 @@
+/.venv/
+/venv/
+__pycache__/
+*.pyc
+.DS_Store
+.ipynb_checkpoints/
+.pytest_cache/
+# Country data remain local by default. Only the synthetic starter is tracked.
+/IO/*
+!/IO/simulation_inputs/
+/IO/simulation_inputs/*
+!/IO/simulation_inputs/PLACEHOLDER/
+/IO/simulation_inputs/PLACEHOLDER/*
+!/IO/simulation_inputs/PLACEHOLDER/cm_history.csv
+!/IO/simulation_inputs/PLACEHOLDER/district_population.csv
+!/IO/simulation_inputs/PLACEHOLDER/vector_abundance.csv
+!/IO/simulation_inputs/PLACEHOLDER/climate_daily.xlsx
+!/IO/simulation_inputs/PLACEHOLDER/README.md
+!/IO/simulation_inputs/PLACEHOLDER/scenarios/
+/IO/simulation_inputs/PLACEHOLDER/scenarios/*
+!/IO/simulation_inputs/PLACEHOLDER/scenarios/scenarios.csv
+!/IO/simulation_inputs/PLACEHOLDER/scenarios/itn_2004_2025.csv
+!/IO/simulation_inputs/PLACEHOLDER/scenarios/irs_2004_2025.csv
+!/IO/simulation_inputs/PLACEHOLDER/scenarios/itn_births_2004_2025.csv
+!/IO/simulation_inputs/PLACEHOLDER/scenarios/itn_anc_2004_2025.csv
+!/IO/simulation_inputs/PLACEHOLDER/scenarios/smc_2004_2025.csv
+!/IO/simulation_inputs/PLACEHOLDER/scenarios/vaccine_2004_2025.csv
+!/IO/simulation_inputs/PLACEHOLDER/scenarios/itn/
+/IO/simulation_inputs/PLACEHOLDER/scenarios/itn/*
+!/IO/simulation_inputs/PLACEHOLDER/scenarios/itn/itn_plan.csv
+# All derived outputs are local; explicitly review before publishing.
+/runs/
+/plots/
+/output/
+/calibration/
+*.log
+.env
