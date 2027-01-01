@@ -106,7 +106,7 @@ python "$RUNNER" "${COMMON[@]}" \
   --scenario BASELINE --annual-eir 50 --run-id baseline_eir50_seed1 --stage check
 ```
 
-The value 50 is an illustrative sensitivity, not country evidence. For calibrated district-specific transmission, use separately identified per-district runs (or groups for which the same calibrated EIR is appropriate), retaining the intended table row; the current runner does not take an EIR-per-district table for a single invocation.
+The value 50 is an illustrative sensitivity, not country evidence. For calibrated district-specific transmission, use the native `--eir-file district_eir.csv` with `DS_Name,annual_eir` and remove the common `--annual-eir` override. Run one invocation per scenario over all intended districts. Alternatively, use separately identified per-district runs or groups with the same calibrated EIR when working with older framework commits or other differing global settings.
 
 The framework includes district calibration and seasonal-shape tools. Inspect their assumptions and required observed incidence, disease surveillance and other country data. The baseline has no calibration data and no claims of accuracy. Groups with different local transmission levels should compare each district to its own matched reference arm, using the same district-specific forcing and seed design.
 

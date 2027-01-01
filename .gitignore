@@ -13,6 +13,7 @@ __pycache__/
 /IO/simulation_inputs/PLACEHOLDER/*
 !/IO/simulation_inputs/PLACEHOLDER/cm_history.csv
 !/IO/simulation_inputs/PLACEHOLDER/district_population.csv
+!/IO/simulation_inputs/PLACEHOLDER/district_eir.csv
 !/IO/simulation_inputs/PLACEHOLDER/vector_abundance.csv
 !/IO/simulation_inputs/PLACEHOLDER/climate_daily.xlsx
 !/IO/simulation_inputs/PLACEHOLDER/README.md

@@ -202,7 +202,10 @@ def plot(args, districts, scenarios, mapping, rows, labels, series):
     )
     export = []
     for j, district in enumerate(districts):
-        eirs = [mapping[district, s][2].get("annual_eir") for s in scenarios]
+        # The new native file-based path stores actual values on each district
+        # record; fall back to the older scalar-only manifest for legacy runs.
+        eirs = [mapping[district, s][1].get("annual_eir", mapping[district, s][2].get("annual_eir"))
+                for s in scenarios]
         title = district
         if eirs[0] is not None and all(eir == eirs[0] for eir in eirs):
             title += f"\nAnnual EIR: {float(eirs[0]):g}"

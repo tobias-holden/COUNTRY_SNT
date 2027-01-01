@@ -79,14 +79,18 @@ Use exactly one row per day and district for this starter's strict validator. If
 
 The pinned runner requires the workbook and its columns even when using a supplied monthly shape or Fourier override. For an evidence-based monthly shape, provide a separate `--season-file` CSV with `DS_Name,share_1,...,share_12` and nonnegative monthly shares that sum to a positive number for each included district. For a district-specific rainfall lag, `--lag-file` accepts `DS_Name,lag_days`, with whole-day values 0–365. Do not use missing-rainfall fallback as if it represents local measurements. The starter validator intentionally requires a complete climatology even if a separate monthly shape is later specified; if a project deliberately uses another forcing method, retain a clearly documented compatible climate file and review native preflight.
 
-## 5. Add a district
+## 5. Optional annual EIR — district_eir.csv
+
+Native flag: `--eir-file`. Provide exactly one row per district with `DS_Name,annual_eir` and finite positive EIR values on the OpenMalaria input scale. Every selected district must have an entry. Use exact district identifiers and no duplicates; a native subset run may retain valid rows for unselected districts. The COUNTRY_SNT validator checks the entire country input bundle. The flag cannot be combined with `--annual-eir`. Omit both flags to retain the existing framework default; seasonality and relative species shares do not set total annual EIR. The placeholder values 5 and 100 are synthetic; replace them with documented calibrated estimates and uncertainty. The native run manifest records the applied values and file checksum.
+
+## 6. Add a district
 
 1. Choose its stable text district ID.
 2. Add a day-1 CM row and later history if available.
 3. Add one population row.
 4. Add one vector row with the district's positive species mix.
 5. Add a complete 365-row rainfall climatology in the workbook with matching `adm2`.
-6. Review every scenario-history and named plan file. Add the district where the real history or prospective plan applies; explicitly document justified zero coverage rather than copying placeholder values. Remove all references to leftover placeholder districts.
+6. If using the optional EIR table, add the exact district identifier and its calibrated annual EIR. Review every scenario-history and named plan file. Add the district where the real history or prospective plan applies; explicitly document justified zero coverage rather than copying placeholder values. Remove all references to leftover placeholder districts.
 7. Run `validate_inputs.py --scenario-table scenarios/scenarios.csv` on the entire country bundle, then the native runner with `--stage check` and the intended district selection.
 8. Inspect the district list and generated XML. If adding districts to a previously simulated scenario, use a new run ID to avoid mixing old and new country compositions.
 

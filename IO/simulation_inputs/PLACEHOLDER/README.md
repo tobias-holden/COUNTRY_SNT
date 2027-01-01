@@ -11,3 +11,5 @@ This directory holds four core inputs and the minimum additional native scenario
 - `scenarios/itn/itn_plan.csv`: artificial 60% ITN coverage in each age group in July 2004.
 
 Make a copy in `IO/simulation_inputs/<ISO3>/` and replace **all** placeholder records with documented country data or justified model assumptions. The baseline includes CM but no positive ITN, IRS, routine net, SMC or vaccine deployments. No unrelated intervention files or calibration data are provided. See [docs/INPUTS.md](../../../docs/INPUTS.md) and [docs/SCENARIOS.md](../../../docs/SCENARIOS.md).
+
+The optional `district_eir.csv` supplies synthetic annual EIR values of 5 and 100 for PLACEHOLDER_A and PLACEHOLDER_B respectively. Use the patched runner's `--eir-file district_eir.csv` without `--annual-eir` to compare both districts in a single scenario run. Neither value represents a real district.

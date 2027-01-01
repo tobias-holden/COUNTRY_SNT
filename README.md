@@ -115,6 +115,7 @@ COUNTRY_SNT/
 │       │   ├── README.md
 │       │   ├── cm_history.csv
 │       │   ├── district_population.csv
+│       │   ├── district_eir.csv        # optional; one annual EIR per district
 │       │   ├── vector_abundance.csv
 │       │   ├── climate_daily.xlsx
 │       │   └── scenarios/
@@ -146,7 +147,7 @@ The repository tracks only the synthetic starter input bundle; new country datas
 
 ## 3. Required inputs and scenario definition
 
-Four core inputs specify district data:
+Four core inputs specify district data. The optional `district_eir.csv` supplies district-specific annual EIR as described in Section 6; it is not required for the original shared-EIR workflow.
 
 | Input | Minimum content per district |
 | --- | --- |
@@ -248,7 +249,7 @@ else
 fi
 ```
 
-Replace every placeholder district and value in the four core inputs **and** review all scenario history and plan files. Use only country-specific district IDs, sources and documented assumptions. The zero histories are mechanics-test anchors, not instructions to assume that any country's historical coverage was zero. For a channel with no actual historical deployments, retain explicit zero-coverage anchors only if the modeling assumption is justified and documented. Update the named scenario rows and add plan CSVs according to [docs/SCENARIOS.md](docs/SCENARIOS.md).
+Replace every placeholder district and value in the four core inputs, the optional district EIR table if using it, **and** review all scenario history and plan files. Use only country-specific district IDs, sources and documented assumptions. The zero histories are mechanics-test anchors, not instructions to assume that any country's historical coverage was zero. For a channel with no actual historical deployments, retain explicit zero-coverage anchors only if the modeling assumption is justified and documented. Update the named scenario rows and add plan CSVs according to [docs/SCENARIOS.md](docs/SCENARIOS.md).
 
 The native expander selects its layout by the country input directory's name: new country codes use the supplied Ghana-style history filenames, whereas registered layouts such as TGO may require different file names and folders. Review the pinned framework's `scenario_table.py` if a country layout differs; the validator uses the same native expansion logic.
 
@@ -265,13 +266,13 @@ python "$RUNNER" "${COMMON[@]}" \
 
 Do not pass `--allow-placeholder` for real country data. Replace COMMON's synthetic settings before using the command for a real country. Passing structural validation does not establish scientific accuracy; check provenance, district selection, native preflight and scenario XMLs. `--districts all` selects CM districts joined with population, not a national registry. For a pilot subset, edit the COMMON array to specify an exact comma-separated list of district identifiers instead.
 
-## 6. Multiple scenarios and replicates
+## 6. Multiple scenarios, district-specific EIR and replicates
 
-Each row of the scenario table selects the shared histories plus its named intervention plans. Add rows and plan files to represent your country's business-as-usual and alternative intervention strategies. When districts share the same global settings, use one native invocation per scenario, with distinct run IDs for each replicate. When districts need different transmission intensities, subdivide the run by district as shown below. Avoid embedding CLI-only settings (EIR, seed, popSize, simulation horizon) as arbitrary columns in the scenario table; the pinned framework does not read those columns as overrides.
+Each row of the scenario table selects the shared histories plus its named intervention plans. Add rows and plan files to represent your country's business-as-usual and alternative intervention strategies. When districts share the same global settings, use one native invocation per scenario, with distinct run IDs for each replicate. When districts need different transmission intensities, supply the optional EIR table while preserving one native invocation per scenario. Avoid embedding CLI-only settings (EIR, seed, popSize, simulation horizon) as arbitrary columns in the scenario table; the pinned framework does not read those columns as overrides.
 
 ### District-specific transmission intensity
 
-Annual entomological inoculation rate (EIR) is the annual number of infectious mosquito bites per person. The current framework accepts one positive `--annual-eir` value per invocation, applied to every selected district. Different rainfall profiles can change the timing of transmission, and vector abundance scale factors determine the relative species composition; neither is an absolute EIR input. Increasing rainfall equally throughout the year or multiplying all vector scale factors by the same constant does not increase the total annual EIR.
+Annual entomological inoculation rate (EIR) measures infectious mosquito bites over a year; the OpenMalaria entomology input uses an adult reference. The framework accepts either one positive `--annual-eir` value applied to every selected district or an optional district-keyed `--eir-file`. If neither is supplied, the original placeholder EIR is used. The two flags are mutually exclusive, and neither belongs in the intervention scenario table. Different rainfall profiles can change the timing of transmission, and vector abundance scale factors determine the relative species composition; neither is an absolute EIR input. Increasing rainfall equally throughout the year or multiplying all vector scale factors by the same constant does not increase the total annual EIR.
 
 For a clearer synthetic comparison, keep the district populations, case-management coverage, vector composition, rainfall profiles, scenario table, simulated host counts and seed unchanged, but use different annual EIR settings:
 
@@ -282,7 +283,75 @@ For a clearer synthetic comparison, keep the district populations, case-manageme
 
 These values are illustrative lower- and higher-transmission settings, not calibrated estimates. For country modeling, use appropriate calibrated EIRs and report the associated uncertainties.
 
-Run each district/scenario pair as a separate native invocation without editing the scenario table or the framework. From the COUNTRY_SNT root, activate the Python environment and define FRAMEWORK, RUNNER, RUNS and COMMON as in Section 4. Return INPUT to the synthetic bundle if you previously selected a country directory. Set STAGE to `check` for preflight and `build` to inspect the generated XMLs; after both stages pass, set it to `all` and rerun the loop with Docker running to simulate and analyze the four arms.
+#### Preferred workflow: one EIR input table, one run per scenario
+
+The synthetic bundle includes `IO/simulation_inputs/PLACEHOLDER/district_eir.csv`:
+
+```csv
+DS_Name,annual_eir
+PLACEHOLDER_A,5
+PLACEHOLDER_B,100
+```
+
+Use one row per district, the exact existing DS_Name and a finite positive annual EIR. Extra unselected district rows are allowed by the native preflight, but every selected district must have a unique entry. The country-level validator checks the full country bundle, including missing and extra district IDs. The patched builder splits each district's total annual EIR across that district's species using the existing relative abundances and retains the existing seasonality rules. This is an optional model input, not automatic calibration; the actual simulated EIR can differ from the input.
+
+From the COUNTRY_SNT root, activate the Python environment and define FRAMEWORK, RUNNER, RUNS and COMMON as in Section 4. Use the following alternative shared settings without the common `--annual-eir 100` override. Keep the same population size, scenario table, lag, seed and horizon:
+
+```bash
+INPUT="$PWD/IO/simulation_inputs/PLACEHOLDER"
+EIR_COMMON=(
+  --cm-file cm_history.csv
+  --pop-file district_population.csv
+  --abundance-file vector_abundance.csv
+  --climate-file climate_daily.xlsx
+  --scenario-table scenarios/scenarios.csv
+  --eir-file district_eir.csv
+  --districts all
+  --through 2004-12-31
+  --pop-size 1000
+  --lag-days 30
+  --seed 1
+  --jobs 1
+  --no-continuous
+)
+
+python validate_inputs.py --input-dir "$INPUT" \
+  --scenario-table scenarios/scenarios.csv \
+  --eir-file district_eir.csv --through 2004-12-31 --allow-placeholder
+```
+
+Set STAGE to `check`, then `build`, then `all` with Docker running. Rerun the loop for each stage after the preceding stage succeeds.
+
+```bash
+STAGE=check
+
+for scenario in BASELINE ITN_PLAN; do
+  python "$RUNNER" "${EIR_COMMON[@]}" \
+    --input-dir "$INPUT" --out-root "$RUNS" \
+    --scenario "$scenario" --run-id "district_eir_${scenario}" \
+    --stage "$STAGE" || break
+done
+```
+
+This generates two run folders, each with both districts:
+
+```text
+runs/
+├── district_eir_BASELINE/
+│   └── scenarios/
+│       ├── PLACEHOLDER_A_scenario.xml
+│       └── PLACEHOLDER_B_scenario.xml
+└── district_eir_ITN_PLAN/
+    └── scenarios/
+        ├── PLACEHOLDER_A_scenario.xml
+        └── PLACEHOLDER_B_scenario.xml
+```
+
+The native runner verifies the sum of the annualEIR attributes across species in each generated district XML against its table value. Each successful district manifest record contains `annual_eir` and `annual_eir_source`, and the run manifest records the absolute file path and SHA-256 of the loaded EIR CSV under `eir_input`. Keep run IDs distinct when changing data, monitoring settings or framework versions.
+
+#### Alternative workflow: separate runs (compatible with the earlier scalar-only framework)
+
+Run each district/scenario pair as a separate native invocation without using the EIR table or changing the scenario table. From the COUNTRY_SNT root, activate the Python environment and define FRAMEWORK, RUNNER, RUNS and COMMON as in Section 4. Return INPUT to the synthetic bundle if you previously selected a country directory. Set STAGE to `check` for preflight and `build` to inspect the generated XMLs; after both stages pass, set it to `all` and rerun the loop with Docker running to simulate and analyze the four arms.
 
 ```bash
 INPUT="$PWD/IO/simulation_inputs/PLACEHOLDER"
@@ -317,7 +386,7 @@ runs/
 
 Each folder contains one district's simulation, a manifest with its settings and district status, and analysis outputs after the `all` stage. Check that the district's XML has the intended total annual EIR (the sum across vector species), and that every manifest completes successfully. Use new run IDs when changing model settings, inputs or monitoring options so the runner cannot reuse incompatible previous results.
 
-For a larger country, group districts with the same appropriate EIR or invoke the runner separately for each district with its calibrated EIR and scenario ID. Keep the mapping of district to EIR and other calibration inputs under versioned, appropriate access controls. The pinned framework does not accept a district-specific EIR CSV or `--eir-file` flag. Adding that optional input while preserving the existing `--annual-eir` semantics would be a future framework enhancement; it is not implemented here.
+For a larger country, group districts with the same appropriate EIR or invoke the runner separately for each district with its calibrated EIR and scenario ID. Keep the mapping of district to EIR and other calibration inputs under versioned, appropriate access controls. This separate-run method remains useful with older framework commits or when districts also require other distinct CLI settings. With the EIR-table feature installed, prefer the one-run-per-scenario workflow above.
 
 ### Other scenario comparisons and replicates
 
@@ -363,7 +432,7 @@ Use the corresponding two EIR-100 run IDs, district name and output directory to
 
 Use `plot_snt_grid.py` to compare multiple districts and intervention scenarios in a single figure. It uses the native run manifests to associate each run with its scenario and district(s); run names do not need to follow a specific naming pattern. It reuses the shared readers in `plot_snt_surveys.py` and `plot_snt_continuous.py`. Keep both shared plotters and their common `snt_paths.py` helper alongside the grid plotter in the COUNTRY_SNT root. No simulation or Docker is required to plot completed runs.
 
-Each column represents a district, each row a measure, and each scenario is shown in a consistent color. Y-axis scales are shared within each row by default, allowing direct comparison of transmission and disease burden across districts. The column heading includes the annual EIR from the manifest when all selected scenarios for the district share that value. The shared survey reader uses all-age raw survey outputs, excluding the initial survey marker, and labels complete monthly intervals by their ending survey dates.
+Each column represents a district, each row a measure, and each scenario is shown in a consistent color. Y-axis scales are shared within each row by default, allowing direct comparison of transmission and disease burden across districts. The column heading uses the applied annual EIR in the district's manifest record (or the common scalar setting in older manifests) when all selected scenarios for the district share that value. The shared survey reader uses all-age raw survey outputs, excluding the initial survey marker, and labels complete monthly intervals by their ending survey dates.
 
 The default grid includes the following rows when they are available:
 
@@ -392,7 +461,20 @@ python plot_snt_grid.py \
   --csv "$PWD/plots/common_eir_grid.csv"
 ```
 
-#### District-specific EIR runs
+#### District-specific EIR runs using the input table
+
+```bash
+python plot_snt_grid.py \
+  --runs-dir "$RUNS" \
+  --runs district_eir_BASELINE district_eir_ITN_PLAN \
+  --districts PLACEHOLDER_A PLACEHOLDER_B \
+  --scenarios BASELINE ITN_PLAN \
+  --intervention-date 2004-07-01 \
+  --output "$PWD/plots/district_eir_grid.png" \
+  --csv "$PWD/plots/district_eir_grid.csv"
+```
+
+#### Separate district-specific EIR runs (scalar-only alternative)
 
 ```bash
 python plot_snt_grid.py \
@@ -451,9 +533,9 @@ For country-specific runs under `runs/$ISO3/`, pass that directory as `--runs-di
 
 ## 8. What needs to change before a credible country analysis?
 
-The minimal template tests the workflow. It is not a calibrated country model. The pinned runner uses a common annual EIR override per invocation, a fixed 2004-01-01 scenario-clock origin, shared scaffold demography and a finite set of vector species and bionomics. New country codes without dedicated metadata use the framework's shared vector parameters, which are not country estimates. Supplying a `vectors.csv` alone does not register new bionomics in this framework version. Review these limitations and calibrate each district before using model results for intervention decisions.
+The minimal template tests the workflow. It is not a calibrated country model. The pinned runner supports an optional district-specific annual EIR table or a common override per invocation, but uses a fixed 2004-01-01 scenario-clock origin, shared scaffold demography and a finite set of vector species and bionomics. New country codes without dedicated metadata use the framework's shared vector parameters, which are not country estimates. Supplying a `vectors.csv` alone does not register new bionomics in this framework version. Review these limitations and calibrate each district before using model results for intervention decisions.
 
-All framework implementation stays at the recorded commit. If a country requires additional species, country-specific bionomics, a different model start clock, a per-district EIR input in one invocation or new scenario-table conventions, propose and test those changes in the independent framework repository before updating the parent project's submodule pin. See [docs/INPUTS.md](docs/INPUTS.md) and [docs/SCENARIOS.md](docs/SCENARIOS.md).
+All framework implementation stays at the recorded commit. If a country requires additional species, country-specific bionomics, a different model start clock or new scenario-table conventions, propose and test those changes in the independent framework repository before updating the parent project's submodule pin. See [docs/INPUTS.md](docs/INPUTS.md) and [docs/SCENARIOS.md](docs/SCENARIOS.md).
 
 ## 9. Update the framework deliberately
 
