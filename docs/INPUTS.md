@@ -1,6 +1,6 @@
 # Country input data dictionary
 
-Use the filenames in the native runner's explicit file flags. The filenames are relative to the supplied `--input-dir`. Four files are the core district inputs, and the scenario-table workflow also requires the table and its referenced common history and named plan files. Keep the framework's existing IO files separate from country-owned input data.
+Use the filenames in the native runner's explicit file flags. The filenames are relative to the supplied `--input-dir`. Four files are the core district inputs, with an optional fifth file for district-specific annual EIR. The scenario-table workflow also requires the table and its referenced common history and named plan files. Keep the framework's existing IO files separate from country-owned input data.
 
 ## District identifiers
 
@@ -79,15 +79,51 @@ Use exactly one row per day and district for this starter's strict validator. If
 
 The pinned runner requires the workbook and its columns even when using a supplied monthly shape or Fourier override. For an evidence-based monthly shape, provide a separate `--season-file` CSV with `DS_Name,share_1,...,share_12` and nonnegative monthly shares that sum to a positive number for each included district. For a district-specific rainfall lag, `--lag-file` accepts `DS_Name,lag_days`, with whole-day values 0–365. Do not use missing-rainfall fallback as if it represents local measurements. The starter validator intentionally requires a complete climatology even if a separate monthly shape is later specified; if a project deliberately uses another forcing method, retain a clearly documented compatible climate file and review native preflight.
 
-## 5. Add a district
+## 5. Optional annual EIR — district_eir.csv
+
+Native flag: `--eir-file`. This optional CSV defines a constant annual input entomological inoculation rate (EIR) for each district, on the OpenMalaria input scale (infectious bites per person per year). The filename is relative to `--input-dir`; it does not belong in the scenario-table cells.
+
+| Column | Type | Definition |
+| --- | --- | --- |
+| `DS_Name` | Text | Exact district ID, matching the other district input files |
+| `annual_eir` | Finite number greater than zero | Total annual input EIR for that district |
+
+The supplied synthetic example is:
+
+```csv
+DS_Name,annual_eir
+PLACEHOLDER_A,5
+PLACEHOLDER_B,100
+```
+
+Provide exactly one row for each district. Duplicate identifiers, missing selected districts, blank values, nonnumeric values, zero, negative values, NaN and infinity are rejected. Additional valid rows for unselected districts are allowed by the native runner, so a complete country table can be reused for a district subset. The COUNTRY_SNT structural validator checks equality of the full district sets, so the complete bundle should have an EIR row for every district whenever file mode is used.
+
+Pass `--eir-file district_eir.csv` to both intervention arms in the example. Do not combine it with `--annual-eir`; that scalar option instead applies one value to every selected district. When neither is passed, the original framework default is retained. The file is not read automatically merely because it exists in the input directory.
+
+Annual EIR sets the total input transmission magnitude, the relative species scale factors split that total, and rainfall or explicit seasonal shares control its within-year shape. Changing rainfall magnitude or multiplying all relative vector factors by a constant is not a substitute for specifying different annual EIRs. The annual input EIR is not necessarily the realized simulated EIR; inspect the simulation outcomes separately.
+
+For the bundled example, after defining INPUT in the main README:
+
+```bash
+python validate_inputs.py --input-dir "$INPUT" \
+  --scenario-table scenarios/scenarios.csv \
+  --eir-file district_eir.csv \
+  --through 2004-12-31 --allow-placeholder
+```
+
+Omit `--allow-placeholder` and set the appropriate end date for real country data. At the native runner's build stage, check each district's generated vector XML and run manifest. The manifest records each district's `annual_eir` and `annual_eir_source` (file in this mode), and the top-level `eir_input` records the resolved input path and SHA-256 checksum.
+
+The values 5 and 100 are artificial mechanics-test values, not calibrated transmission estimates. Replace both with defensible district estimates and record their provenance, calibration assumptions and uncertainty. Keep transmission inputs matched across intervention arms unless transmission itself is the experimental factor.
+
+## 6. Add a district
 
 1. Choose its stable text district ID.
 2. Add a day-1 CM row and later history if available.
 3. Add one population row.
 4. Add one vector row with the district's positive species mix.
 5. Add a complete 365-row rainfall climatology in the workbook with matching `adm2`.
-6. Review every scenario-history and named plan file. Add the district where the real history or prospective plan applies; explicitly document justified zero coverage rather than copying placeholder values. Remove all references to leftover placeholder districts.
-7. Run `validate_inputs.py --scenario-table scenarios/scenarios.csv` on the entire country bundle, then the native runner with `--stage check` and the intended district selection.
+6. If using the optional EIR table, add the exact district identifier and its calibrated annual EIR. Review every scenario-history and named plan file. Add the district where the real history or prospective plan applies; explicitly document justified zero coverage rather than copying placeholder values. Remove all references to leftover placeholder districts.
+7. Run the structural validator on the entire country bundle with `--scenario-table scenarios/scenarios.csv` and, if using the EIR table, `--eir-file district_eir.csv`. Then run native `--stage check` with the intended district selection and EIR mode.
 8. Inspect the district list and generated XML. If adding districts to a previously simulated scenario, use a new run ID to avoid mixing old and new country compositions.
 
 The input validator checks core structure and ranges and, when a scenario table is specified, native file expansion and referenced district IDs. It does not establish scientific accuracy or validate all intervention schedule semantics. Record sources, geographic boundary versions, years, transformations, missingness and uncertainty with the real data under suitable access controls. Never identify artificial placeholder values as observations or a calibrated model.

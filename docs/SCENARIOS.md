@@ -14,7 +14,7 @@ ITN_PLAN,itn_plan,,,,,,,
 
 The `scen` column contains unique scenario IDs. The other columns contain plain file names (with or without .csv, no directory prefix) identifying prospective plan files. Blank cells keep the shared history for that channel, rather than disabling the intervention. For CM, the blank cell keeps the core history and a named plan selects an additional CM plan file.
 
-Both supplied arms use the same four core inputs and artificial model settings. BASELINE includes the same CM history and zero-coverage intervention anchors. ITN_PLAN additionally brings in the synthetic `scenarios/itn/itn_plan.csv` for both districts. The July 2004 campaign includes nonzero coverage for all four age bins. Placeholders are strictly for mechanics testing, not observed or recommended intervention levels.
+Both supplied arms use the same four core inputs, optional district EIR table and artificial model settings. In the recommended example, PLACEHOLDER_A has input annual EIR 5 and PLACEHOLDER_B has input annual EIR 100 in both arms. BASELINE includes the same CM history and zero-coverage intervention anchors. ITN_PLAN additionally brings in the synthetic `scenarios/itn/itn_plan.csv` for both districts. The July 2004 campaign includes nonzero coverage for all four age bins. Placeholders are strictly for mechanics testing, not observed or recommended intervention levels.
 
 ### Common histories
 
@@ -44,19 +44,22 @@ The six common histories are required by the current scenario-expansion code eve
 
 The 2004_2025 suffixes are layout conventions. They do not mean the two-case artificial files represent 2004–2025 observations. For actual BAU and intervention experiments, replace the common histories with the reviewed country data covering the intended period, and ensure historical and prospective files do not overlap improperly. In an evidence-supported scenario without previous campaigns, retain documented zero-coverage anchors where needed by the loader. Do not equate missing history with evidence of no coverage.
 
+The framework recognizes some country directory names (including GHA and TGO) and uses their registered layouts. Other countries fall back to the shared Ghana-style convention used here. In particular, TGO uses different history names and locations, so simply copying the fallback bundle into a folder named TGO without adapting the layout may fail. The validator runs the actual framework table expander and detects missing references or mismatched district IDs. Review the native module before any layout-specific framework change.
+
 ## 2. Run a table-defined scenario
 
-Define the shared CLI settings from the main README, including the four core file flags, `--scenario-table scenarios/scenarios.csv`, `--through`, EIR, simulated population, seed and district selection. Then choose a scenario ID exactly as it appears in the table:
+Define RUNNER, INPUT, RUNS and COMMON from the main README, including the four core file flags, `--scenario-table scenarios/scenarios.csv`, `--through`, simulated population, seed and district selection. COMMON contains neither EIR flag. Select `--eir-file district_eir.csv` explicitly and choose a scenario ID exactly as it appears in the table:
 
 ```bash
 python "$RUNNER" "${COMMON[@]}" \
   --input-dir "$INPUT" --out-root "$RUNS" \
-  --scenario ITN_PLAN --run-id itn_plan_seed1 --stage check
+  --eir-file district_eir.csv \
+  --scenario ITN_PLAN --run-id district_eir_ITN_PLAN --stage check
 ```
 
-Use `--stage build` to inspect the generated XMLs; after validating the deployments, `--stage all` runs and analyzes the simulations. The native table reader does not interpret arbitrary additional global-option columns such as EIR, popSize, seed or through. Apply these settings through the CLI. Use a new run ID for another choice of seed or EIR.
+Use `--stage build` to inspect the generated XMLs; after validating the deployments, `--stage all` runs and analyzes the simulations. The native table reader does not interpret arbitrary additional global-option columns such as EIR, popSize, seed or through. Apply those settings through the CLI; the optional EIR file is a separate district-level input, not a scenario-table column. Use a new run ID for another choice of seed or EIR.
 
-Run the input validator with `--scenario-table scenarios/scenarios.csv` to resolve every named row. Add `--scenario ITN_PLAN` to resolve only one row. It checks core files, paths and referenced district identifiers, but not every channel's scientific semantics. Targeted intervention plans may legitimately contain a subset of districts. For real data, no residual PLACEHOLDER identifiers should remain in core or referenced plan/history data.
+Run the input validator with `--scenario-table scenarios/scenarios.csv` to resolve every named row and `--eir-file district_eir.csv` to validate the complete district EIR table. Add `--scenario ITN_PLAN` to resolve only one row. It checks core files, paths and referenced district identifiers, but not every channel's scientific semantics. Targeted intervention plans may legitimately contain a subset of districts. For real data, no residual PLACEHOLDER identifiers should remain in core or referenced plan/history data.
 
 ## 3. Add a case-management alternative
 
@@ -98,28 +101,55 @@ Review dates and timing against the 2004-01-01 scenario clock and extend the exp
 
 ## 5. District-specific transmission and multiple random seeds
 
-The native `--annual-eir` option applies the same value to each district in one invocation. Different districts can have different vector mixes and climate forcing, but a common EIR is not calibration. For EIR sensitivity, use the same scenario row and a different override after the shared flags, with a separate run ID:
+For district-specific transmission, pass the optional native `--eir-file district_eir.csv` with columns `DS_Name,annual_eir`. In the starter, both scenarios use the same table:
+
+```csv
+DS_Name,annual_eir
+PLACEHOLDER_A,5
+PLACEHOLDER_B,100
+```
+
+The scenario table remains unchanged. A single invocation now builds both district XMLs for each scenario, using each district's own EIR. This produces two run directories and four district simulations. From the project root, using the main README's shared variables:
+
+```bash
+for scenario in BASELINE ITN_PLAN; do
+  python "$RUNNER" "${COMMON[@]}" \
+    --input-dir "$INPUT" --out-root "$RUNS" \
+    --eir-file district_eir.csv \
+    --scenario "$scenario" --run-id "district_eir_${scenario}" \
+    --stage check || break
+done
+```
+
+Use the main README's build and simulation stages for these run IDs, then compare them with `plot_snt_grid.py --runs district_eir_BASELINE district_eir_ITN_PLAN --runs-dir "$RUNS"`. Each column represents a district and each row a measure; the two intervention arms appear within each panel. For intervention comparisons, use the same EIR file and shared settings across both arms.
+
+For a common-EIR sensitivity instead, use `--annual-eir` with a separate run ID. Do not include the file flag:
 
 ```bash
 python "$RUNNER" "${COMMON[@]}" \
   --input-dir "$INPUT" --out-root "$RUNS" \
-  --scenario BASELINE --annual-eir 50 --run-id baseline_eir50_seed1 --stage check
+  --annual-eir 50 --scenario BASELINE \
+  --run-id baseline_eir50_seed1 --stage check
 ```
 
-The value 50 is an illustrative sensitivity, not country evidence. For calibrated district-specific transmission, use separately identified per-district runs (or groups for which the same calibrated EIR is appropriate), retaining the intended table row; the current runner does not take an EIR-per-district table for a single invocation.
+The two flags are mutually exclusive. Omit both to use the original framework default. The value 50 is an illustrative sensitivity, not country evidence. Separate scalar-EIR runs by district remain an alternative for older framework commits or other differing global settings, but are unnecessary for district-specific EIR alone.
 
 The framework includes district calibration and seasonal-shape tools. Inspect their assumptions and required observed incidence, disease surveillance and other country data. The baseline has no calibration data and no claims of accuracy. Groups with different local transmission levels should compare each district to its own matched reference arm, using the same district-specific forcing and seed design.
 
-Use replicate seeds for stochastic uncertainty. For a reviewed country baseline and all selected districts, for example:
+Use replicate seeds for stochastic uncertainty. For a reviewed two-arm country comparison over all selected districts, for example:
 
 ```bash
 for seed in 1 2 3; do
-  python "$RUNNER" "${COMMON[@]}" \
-    --input-dir "$INPUT" --out-root "$RUNS" \
-    --scenario BASELINE --seed "$seed" --run-id "baseline_seed${seed}" --stage all || break
+  for scenario in BASELINE ITN_PLAN; do
+    python "$RUNNER" "${COMMON[@]}" \
+      --input-dir "$INPUT" --out-root "$RUNS" \
+      --eir-file district_eir.csv \
+      --scenario "$scenario" --seed "$seed" \
+      --run-id "${scenario}_seed${seed}" --stage all || break 2
+  done
 done
 ```
 
 Three seeds are an illustration of the workflow, not a recommendation for sufficient uncertainty analysis. Choose and document the number of replicates, simulated population sizes, scenarios, district selection, validation data and uncertainty analysis before drawing conclusions. Repeat the same seed design consistently across intervention arms. The `--jobs` flag controls concurrent district simulations, not statistical replication; start with one and increase after checking memory, disk and CPU capacity.
 
-Keep each run's manifest, its framework commit, input/config versions and generated scenarios for reproducibility. Output directories may be large; the starter ignores all generated data in Git. Published comparisons should preserve the district and replicate dimensions. The bundled plotter compares run-level monthly outcomes, not replicate uncertainty intervals or pooled national estimates.
+Keep each run's manifest, its framework commit, input/config versions and generated scenarios for reproducibility. Output directories may be large; the starter ignores all generated data in Git. Published comparisons should preserve the district and replicate dimensions. The bundled plotter compares run-level monthly outcomes, not replicate uncertainty intervals or pooled national estimates. For a grid, select one matched seed per district/scenario combination (for example, BASELINE_seed1 and ITN_PLAN_seed1).
